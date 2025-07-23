@@ -87,7 +87,7 @@ $result = $stmt->get_result();
 </table>
 
 <div class="voltar">
-        <a href="painel_monitor.php">← Voltar ao Painel</a>
+        <a href="../painel_monitor.php">← Voltar ao Painel</a>
     </div>
 </body>
 </html>

@@ -38,7 +38,7 @@
         }
 
         .login-container input[type="submit"],
-        .login-container .cadastro-btn {
+        .login-container .btn {
             width: 100%;
             background-color: #006400;
             color: white;
@@ -78,7 +78,8 @@
         <input type="submit" value="Entrar">
     </form>
 
-    <a class="cadastro-btn" href="cadastro.php">Cadastrar Usuário</a>
+    <a class="btn" href="cadastro.php">Cadastrar Usuário</a><br>
+    <a class="btn" href="../monitoria-ifpe/conf_usuarios/recuperar_senha.php">Trocar Senha</a>
 </div>
 
 </body>

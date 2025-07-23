@@ -112,7 +112,7 @@ $stmt->close();
     <button type="submit" class="btn">Gerar Relatório</button>
 </form>
 <div class="voltar">
-        <a href="painel_monitor.php">← Voltar ao Painel</a>
+        <a href="../painel_monitor.php">← Voltar ao Painel</a>
     </div>
 </body>
 </html>

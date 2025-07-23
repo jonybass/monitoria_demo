@@ -58,7 +58,7 @@
 
 <div class="cadastro-container">
     <h2>Cadastro de Usuário</h2>
-    <form action="salvar_usuario.php" method="post">
+    <form action="../monitoria-ifpe/conf_usuarios/salvar_usuario.php" method="post">
         <input type="text" name="usuario" placeholder="Nome do usuário (exibido)" required>
         <input type="text" name="login" placeholder="Login de acesso" required>
         <input type="password" name="senha" placeholder="Senha" required>
@@ -73,7 +73,7 @@
         <input type="submit" value="Cadastrar">
     </form>
     <div class="voltar">
-        <a href="index.php">Página inicial</a>
+        <a href="../monitoria-ifpe/index.php">Página inicial</a>
     </div>
 </div>
 

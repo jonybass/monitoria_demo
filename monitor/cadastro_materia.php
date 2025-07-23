@@ -149,7 +149,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     </form>
 
     <div class="voltar">
-        <a href="painel_monitor.php">← Voltar ao Painel</a>
+        <a href="../painel_monitor.php">← Voltar ao Painel</a>
     </div>
 </div>
 

@@ -1,4 +1,3 @@
-
 -- Criação do banco de dados
 CREATE DATABASE IF NOT EXISTS ifpe_monitoria;
 USE ifpe_monitoria;
@@ -6,7 +5,8 @@ USE ifpe_monitoria;
 -- Tabela para alunos
 CREATE TABLE IF NOT EXISTS alunos (
     id INT AUTO_INCREMENT PRIMARY KEY,
-    usuario VARCHAR(100) NOT NULL UNIQUE,
+    usuario VARCHAR(100) NOT NULL,
+    login VARCHAR(100) NOT NULL,
     senha VARCHAR(255) NOT NULL,
     ativo TINYINT(1) DEFAULT 1
 );
@@ -14,7 +14,8 @@ CREATE TABLE IF NOT EXISTS alunos (
 -- Tabela para monitores
 CREATE TABLE IF NOT EXISTS monitores (
     id INT AUTO_INCREMENT PRIMARY KEY,
-    usuario VARCHAR(100) NOT NULL UNIQUE,
+    usuario VARCHAR(100) NOT NULL,
+    login VARCHAR(100) NOT NULL,
     senha VARCHAR(255) NOT NULL,
     ativo TINYINT(1) DEFAULT 1
 );
@@ -22,7 +23,8 @@ CREATE TABLE IF NOT EXISTS monitores (
 -- Tabela para professores (administradores)
 CREATE TABLE IF NOT EXISTS professores (
     id INT AUTO_INCREMENT PRIMARY KEY,
-    usuario VARCHAR(100) NOT NULL UNIQUE,
+    usuario VARCHAR(100) NOT NULL,
+    login VARCHAR(100) NOT NULL,
     senha VARCHAR(255) NOT NULL,
     ativo TINYINT(1) DEFAULT 1
 );
@@ -34,6 +36,7 @@ CREATE TABLE IF NOT EXISTS materias (
     nome VARCHAR(150) NOT NULL,
     turno VARCHAR(20),
     local VARCHAR(100),
+    descricao TEXT,
     FOREIGN KEY (id_monitor) REFERENCES monitores(id)
 );
 
@@ -141,23 +144,12 @@ CREATE TABLE IF NOT EXISTS materiais (
     ativo TINYINT(1) DEFAULT 1
 );
 
+-- Remoção de índices únicos (caso existam)
+DROP INDEX  usuario ON alunos;
+DROP INDEX  login ON alunos;
 
-ALTER TABLE alunos
-ADD COLUMN login VARCHAR(100) NOT NULL UNIQUE;
+DROP INDEX  usuario ON monitores;
+DROP INDEX  login ON monitores;
 
-ALTER TABLE monitores
-ADD COLUMN login VARCHAR(100) NOT NULL UNIQUE;
-
-ALTER TABLE professores
-ADD COLUMN login VARCHAR(100) NOT NULL UNIQUE;
-
-ALTER TABLE fotos ADD COLUMN arquivo VARCHAR(255) NOT NULL;
-
-
-ALTER TABLE fotos
-ADD COLUMN data_upload DATETIME DEFAULT CURRENT_TIMESTAMP AFTER arquivo;
-
-ALTER TABLE fotos DROP COLUMN arquivo;
-ALTER TABLE fotos DROP COLUMN data_upload;
-
-ALTER TABLE materias ADD COLUMN descricao TEXT;
+DROP INDEX  usuario ON professores;
+DROP INDEX  login ON professores;

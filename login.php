@@ -1,6 +1,7 @@
 <?php
 session_start();
 include __DIR__ . '/conexao.php';
+include __DIR__ . '/funcoes/mensagens.php';
 
 $login = $_POST['login'] ?? '';
 $senha = $_POST['senha'] ?? '';
@@ -56,63 +57,15 @@ if ($result->num_rows === 1) {
         }
         exit;
     } else {
-        mostrarMensagem("Senha incorreta.");
+        mostrarMensagem("Erro: Senha incorreta! <a href='../monitoria-ifpe/index.php'>Início</a>");
     }
 } else {
-    mostrarMensagem("Login não encontrado ou inativo.");
+    mostrarMensagem("Erro: Este usuário ou login já está cadastrado. <a href='../monitoria-ifpe/index.php'>Início</a>");
 }
 
 $stmt->close();
 $conn->close();
 
-function mostrarMensagem($mensagem) {
-    echo <<<HTML
-<!DOCTYPE html>
-<html lang="pt-br">
-<head>
-    <meta charset="UTF-8">
-    <title>Erro de Login</title>
-    <style>
-        body {
-            font-family: Arial, sans-serif;
-            background-color: #f8f8f8;
-            display: flex;
-            height: 100vh;
-            justify-content: center;
-            align-items: center;
-        }
-        .mensagem {
-            background: white;
-            padding: 40px;
-            border-radius: 10px;
-            box-shadow: 0 0 12px rgba(0,0,0,0.2);
-            text-align: center;
-        }
-        .mensagem p {
-            font-size: 18px;
-            margin-bottom: 20px;
-            color: #c00;
-        }
-        .mensagem a {
-            text-decoration: none;
-            background: #006400;
-            color: white;
-            padding: 10px 20px;
-            border-radius: 5px;
-            font-weight: bold;
-        }
-        .mensagem a:hover {
-            background: #008000;
-        }
-    </style>
-</head>
-<body>
-    <div class="mensagem">
-        <p>{$mensagem}</p>
-        <a href="index.php">← Voltar para o login</a>
-    </div>
-</body>
-</html>
-HTML;
-}
+ 
+
 ?>
