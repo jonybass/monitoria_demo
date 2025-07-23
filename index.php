@@ -64,7 +64,7 @@
     <img src="img/logo_ifpe.png" alt="Logo IFPE Monitoria">
     <h2>Login Monitoria</h2>
     
-    <form action="login.php" method="post">
+    <form action="login.php" method="POST">
         <input type="text" name="login" placeholder="login" required>
         <input type="password" name="senha" placeholder="Senha" required>
         
