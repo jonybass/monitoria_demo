@@ -153,3 +153,6 @@ DROP INDEX  login ON monitores;
 
 DROP INDEX  usuario ON professores;
 DROP INDEX  login ON professores;
+
+ALTER TABLE materias_monitoria
+ADD COLUMN data_monitoria DATE AFTER dia;

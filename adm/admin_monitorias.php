@@ -26,7 +26,6 @@ $filtro_materia = $_GET['filtro_materia'] ?? '';
 $filtro_monitor = $_GET['filtro_monitor'] ?? '';
 $filtro_dia = $_GET['filtro_dia'] ?? '';
 
-// Query com join para pegar nome do monitor
 $sql = "SELECT mm.*, mon.usuario AS monitor_nome 
         FROM materias_monitoria mm
         LEFT JOIN monitores mon ON mm.monitor_id = mon.id
@@ -55,8 +54,14 @@ if ($filtro_dia) {
 
 $stmt = $conn->prepare($sql);
 if ($params) {
-    $stmt->bind_param($types, ...$params);
+    // Note: bind_param precisa de variáveis por referência
+    $bind_names[] = $types;
+    for ($i=0; $i<count($params); $i++) {
+        $bind_names[] = &$params[$i];
+    }
+    call_user_func_array([$stmt, 'bind_param'], $bind_names);
 }
+
 $stmt->execute();
 $result = $stmt->get_result();
 $monitorias = $result->fetch_all(MYSQLI_ASSOC);

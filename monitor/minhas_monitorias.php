@@ -9,54 +9,73 @@ include '../conexao.php';
 
 $usuario = $_SESSION['usuario'];
 
-// Buscar ID do monitor logado
+// Buscar ID do monitor
 $stmt = $conn->prepare("SELECT id FROM monitores WHERE usuario = ?");
 $stmt->bind_param("s", $usuario);
 $stmt->execute();
 $result = $stmt->get_result();
 $monitor = $result->fetch_assoc();
+$stmt->close();
+
+if (!$monitor) {
+    session_destroy();
+    header("Location: index.php");
+    exit;
+}
+
 $id_monitor = $monitor['id'];
 
-// Excluir matéria (se solicitado)
+// Excluir uma monitoria, se solicitado
 if (isset($_GET['excluir'])) {
     $idExcluir = intval($_GET['excluir']);
-    
-    // Remove a matéria e os horários vinculados
-    $conn->query("DELETE FROM horarios_monitoria WHERE id_materia = $idExcluir");
-    $conn->query("DELETE FROM materias WHERE id = $idExcluir AND id_monitor = $id_monitor");
-
+    $stmtDel = $conn->prepare("UPDATE materias_monitoria SET ativo = 0 WHERE id = ? AND monitor_id = ?");
+    $stmtDel->bind_param("ii", $idExcluir, $id_monitor);
+    $stmtDel->execute();
+    $stmtDel->close();
     header("Location: minhas_monitorias.php");
     exit;
 }
 
-// Buscar matérias e horários
+// Buscar monitorias da tabela materias_monitoria
 $stmt = $conn->prepare("
-    SELECT m.id, m.nome, m.turno, m.local, h.dia_semana, h.horario_inicio, h.horario_fim
-    FROM materias m
-    LEFT JOIN horarios_monitoria h ON m.id = h.id_materia
-    WHERE m.id_monitor = ?
-    ORDER BY m.nome, FIELD(h.dia_semana, 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo')
+    SELECT id, materia, dia, data_monitoria, horario_inicio, horario_fim, local
+    FROM materias_monitoria
+    WHERE monitor_id = ? AND ativo = 1
+    ORDER BY materia, FIELD(dia, 'Segunda','Terça','Quarta','Quinta','Sexta','Sábado','Domingo')
 ");
 $stmt->bind_param("i", $id_monitor);
 $stmt->execute();
 $result = $stmt->get_result();
 
 $materias = [];
+
 while ($row = $result->fetch_assoc()) {
+    $nome = $row['materia'];
     $id = $row['id'];
-    if (!isset($materias[$id])) {
-        $materias[$id] = [
-            'nome' => $row['nome'],
-            'turno' => $row['turno'],
-            'local' => $row['local'],
-            'horarios' => []
+
+    if (!isset($materias[$nome])) {
+        $materias[$nome] = [
+            'local' => [],
+            'horarios' => [],
+            'ids' => []
         ];
     }
 
-    if ($row['dia_semana']) {
-        $materias[$id]['horarios'][] = "{$row['dia_semana']} - " . substr($row['horario_inicio'], 0, 5) . " às " . substr($row['horario_fim'], 0, 5);
+    if (!in_array($row['local'], $materias[$nome]['local']) && !empty($row['local'])) {
+        $materias[$nome]['local'][] = $row['local'];
     }
+
+    $data = !empty($row['data_monitoria']) ? date('d/m/Y', strtotime($row['data_monitoria'])) : '';
+    $horario = "{$row['dia']}" . ($data ? " ({$data})" : '') . " - " . substr($row['horario_inicio'], 0, 5) . " às " . substr($row['horario_fim'], 0, 5);
+
+    if (!in_array($horario, $materias[$nome]['horarios'])) {
+        $materias[$nome]['horarios'][] = $horario;
+    }
+
+    $materias[$nome]['ids'][] = $id;
 }
+
+$stmt->close();
 ?>
 
 <!DOCTYPE html>
@@ -66,32 +85,28 @@ while ($row = $result->fetch_assoc()) {
     <title>Minhas Monitorias</title>
     <style>
         body {
-            font-family: Arial;
+            font-family: Arial, sans-serif;
             max-width: 900px;
             margin: auto;
             padding: 20px;
-            background-color: #f9f9f9;
+            background-color: #f0f0f0;
         }
         h1 {
             text-align: center;
         }
         .materia {
-            background: white;
+            background: #fff;
             padding: 15px;
-            margin-bottom: 15px;
+            margin-bottom: 20px;
             border-radius: 8px;
             box-shadow: 0 0 8px #ccc;
         }
         .materia h2 {
-            margin: 0;
+            margin-top: 0;
             color: #006400;
         }
-        .info {
+        .info, .horarios {
             margin-top: 10px;
-        }
-        .horarios {
-            margin-top: 10px;
-            font-style: italic;
         }
         .botoes {
             margin-top: 15px;
@@ -99,21 +114,25 @@ while ($row = $result->fetch_assoc()) {
         .botoes a {
             text-decoration: none;
             padding: 8px 12px;
-            margin-right: 10px;
+            border-radius: 5px;
+            font-weight: bold;
+        }
+        .editar {
             background-color: #006400;
             color: white;
-            border-radius: 5px;
         }
-        .botoes a.excluir {
+        .excluir {
             background-color: #8B0000;
+            color: white;
         }
         .voltar {
             text-align: center;
-            margin-top: 20px;
+            margin-top: 30px;
         }
         .voltar a {
-            text-decoration: none;
             color: #006400;
+            text-decoration: none;
+            font-weight: bold;
         }
     </style>
 </head>
@@ -122,24 +141,30 @@ while ($row = $result->fetch_assoc()) {
 <h1>Minhas Monitorias</h1>
 
 <?php if (empty($materias)): ?>
-    <p>❗ Nenhuma matéria cadastrada ainda.</p>
+    <p>❗ Nenhuma monitoria cadastrada ainda.</p>
 <?php else: ?>
-    <?php foreach ($materias as $id => $m): ?>
+    <?php foreach ($materias as $nome => $dados): ?>
         <div class="materia">
-            <h2><?= htmlspecialchars($m['nome']) ?></h2>
-            <div class="info">Turno: <strong><?= htmlspecialchars($m['turno']) ?></strong></div>
-            <div class="info">Local: <strong><?= htmlspecialchars($m['local']) ?></strong></div>
-            <?php if (!empty($m['horarios'])): ?>
+            <h2><?= htmlspecialchars($nome) ?></h2>
+
+            <?php if (!empty($dados['local'])): ?>
+                <div class="info"><strong>Local:</strong> <?= htmlspecialchars(implode(', ', $dados['local'])) ?></div>
+            <?php endif; ?>
+
+            <?php if (!empty($dados['horarios'])): ?>
                 <div class="horarios">
                     <strong>Horários:</strong><br>
-                    <?= implode('<br>', array_map('htmlspecialchars', $m['horarios'])) ?>
+                    <?= implode('<br>', array_map('htmlspecialchars', $dados['horarios'])) ?>
                 </div>
-            <?php else: ?>
-                <div class="horarios"><em>Nenhum horário cadastrado.</em></div>
             <?php endif; ?>
+
             <div class="botoes">
-                <a href="horarios.php?id=<?= $id ?>">✏️ Editar Horários</a>
-                <a href="minhas_monitorias.php?excluir=<?= $id ?>" class="excluir" onclick="return confirm('Tem certeza que deseja excluir esta matéria?');">🗑️ Excluir</a>
+                <a class="editar" href="../monitor/horarios.php?editar=<?= $dados['ids'][0] ?>">✏️ Editar</a>
+                &nbsp;
+                <a class="excluir" href="minhas_monitorias.php?excluir=<?= $dados['ids'][0] ?>"
+                   onclick="return confirm('Tem certeza que deseja excluir esta monitoria?');">
+                    🗑️ Excluir
+                </a>
             </div>
         </div>
     <?php endforeach; ?>

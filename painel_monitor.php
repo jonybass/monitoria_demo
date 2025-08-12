@@ -91,7 +91,7 @@ $monitor = $_SESSION['usuario'];
     </div>
 
     <div class="card">
-        <h3>👨‍🎓 Alunos da Monitoria</h3>
+        <h3>👨‍🎓 Alunos na Monitoria</h3>
         <p>Adicione os alunos inscritos nas suas matérias.</p>
         <a href="monitor/alunos.php">Gerenciar Alunos</a>
     </div>
@@ -106,6 +106,12 @@ $monitor = $_SESSION['usuario'];
         <h3>📎 Arquivos de Apoio</h3>
         <p>Anexe arquivos (PDF, slides, exercícios...)</p>
         <a href="monitor/arquivos.php">Enviar Arquivos</a>
+    </div>
+
+    <div class="card">
+        <h3>Presença</h3>
+        <p>Registre a presença dos alunos nas monitorias.</p>
+        <a href="monitor/presenca.php">Registrar Presença</a>
     </div>
 
     <div class="card">

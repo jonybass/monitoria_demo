@@ -7,40 +7,55 @@ if (!isset($_SESSION['usuario']) || $_SESSION['tipo'] !== 'professor') {
     exit;
 }
 
-// Use caminho absoluto para evitar problemas de diretório
 require_once __DIR__ . '/../conexao.php';
-
-// Processar exclusão lógica
-if (isset($_GET['excluir_id'])) {
-    $id = intval($_GET['excluir_id']);
-    $stmt = $conn->prepare("UPDATE materiais SET ativo = 0 WHERE id = ?");
-    $stmt->bind_param("i", $id);
-    if ($stmt->execute()) {
-        $msg = "Material excluído com sucesso.";
-    } else {
-        $msg = "Erro ao excluir material.";
-    }
-}
 
 // Filtros
 $filtro_titulo = $_GET['filtro_titulo'] ?? '';
 $filtro_tipo = $_GET['filtro_tipo'] ?? '';
 
-// Buscar materiais ativos com filtros
-$sql = "SELECT * FROM materiais WHERE ativo = 1";
 $params = [];
 $types = "";
 
+// Consulta combinando arquivos e fotos
+$sql = "
+    SELECT a.id, m.nome AS materia, a.nome_arquivo AS titulo, 'Arquivo' AS tipo, a.data_envio
+    FROM arquivos a
+    JOIN materias m ON a.id_materia = m.id
+    WHERE 1=1
+";
+
 if ($filtro_titulo) {
-    $sql .= " AND titulo LIKE ?";
+    $sql .= " AND a.nome_arquivo LIKE ?";
     $params[] = "%$filtro_titulo%";
     $types .= "s";
 }
-if ($filtro_tipo) {
-    $sql .= " AND tipo LIKE ?";
-    $params[] = "%$filtro_tipo%";
+if ($filtro_tipo && strtolower($filtro_tipo) == 'arquivo') {
+    // Apenas arquivos
+} elseif ($filtro_tipo && strtolower($filtro_tipo) != 'foto') {
+    // tipo inválido, força a não retornar nada
+    $sql .= " AND 1=0";
+}
+
+$sql .= "
+    UNION ALL
+    SELECT f.id, m.nome AS materia, f.caminho_foto AS titulo, 'Foto' AS tipo, f.data_envio
+    FROM fotos f
+    JOIN materias m ON f.id_materia = m.id
+    WHERE 1=1
+";
+
+if ($filtro_titulo) {
+    $sql .= " AND f.caminho_foto LIKE ?";
+    $params[] = "%$filtro_titulo%";
     $types .= "s";
 }
+if ($filtro_tipo && strtolower($filtro_tipo) == 'foto') {
+    // Apenas fotos
+} elseif ($filtro_tipo && strtolower($filtro_tipo) != 'arquivo') {
+    $sql .= " AND 1=0";
+}
+
+$sql .= " ORDER BY data_envio DESC";
 
 $stmt = $conn->prepare($sql);
 if ($params) {
@@ -53,13 +68,13 @@ $materiais = $result->fetch_all(MYSQLI_ASSOC);
 
 <h2>Gerenciar Materiais de Apoio</h2>
 
-<?php if (isset($msg)): ?>
-    <p style="color: green;"><?= htmlspecialchars($msg) ?></p>
-<?php endif; ?>
-
 <form method="GET" action="">
     <input type="text" name="filtro_titulo" placeholder="Filtrar por título" value="<?= htmlspecialchars($filtro_titulo) ?>">
-    <input type="text" name="filtro_tipo" placeholder="Filtrar por tipo" value="<?= htmlspecialchars($filtro_tipo) ?>">
+    <select name="filtro_tipo">
+        <option value="">-- Todos --</option>
+        <option value="arquivo" <?= $filtro_tipo === 'arquivo' ? 'selected' : '' ?>>Arquivos</option>
+        <option value="foto" <?= $filtro_tipo === 'foto' ? 'selected' : '' ?>>Fotos</option>
+    </select>
     <button type="submit">Filtrar</button>
 </form>
 
@@ -67,26 +82,42 @@ $materiais = $result->fetch_all(MYSQLI_ASSOC);
     <thead>
         <tr>
             <th>ID</th>
-            <th>Título</th>
+            <th>Matéria</th>
+            <th>Título / Nome do Arquivo</th>
             <th>Tipo</th>
             <th>Data Envio</th>
-            <th>Ações</th>
+            <th>Visualizar</th>
         </tr>
     </thead>
     <tbody>
         <?php if (count($materiais) === 0): ?>
-            <tr><td colspan="5">Nenhum material encontrado.</td></tr>
+            <tr>
+                <td colspan="6">Nenhum material encontrado.</td>
+            </tr>
         <?php else: ?>
             <?php foreach ($materiais as $mat): ?>
                 <tr>
                     <td><?= $mat['id'] ?></td>
+                    <td><?= htmlspecialchars($mat['materia']) ?></td>
                     <td><?= htmlspecialchars($mat['titulo']) ?></td>
                     <td><?= htmlspecialchars($mat['tipo']) ?></td>
-                    <td><?= htmlspecialchars($mat['data_envio']) ?></td>
-                    <td>
-                        <a href="editar_material.php?id=<?= $mat['id'] ?>" style="background:#28a745; color:#fff; padding:5px 10px; text-decoration:none; border-radius:3px;">Editar</a>
-                        <a href="?excluir_id=<?= $mat['id'] ?>" onclick="return confirm('Deseja realmente excluir este material?');" style="background:#dc3545; color:#fff; padding:5px 10px; text-decoration:none; border-radius:3px;">Excluir</a>
-                    </td>
+                    <td><?= date('d/m/Y H:i', strtotime($mat['data_envio'])) ?></td>
+                   <td>
+    <?php if ($mat['tipo'] === 'Arquivo'): ?>
+        <a href="/monitoria-ifpe/monitor/arquivos/<?= htmlspecialchars($mat['titulo']) ?>" 
+           target="_blank" 
+           style="background:#007bff; color:#fff; padding:5px 10px; border-radius:3px;">
+           Abrir
+        </a>
+    <?php else: ?>
+        <a href="/monitoria-ifpe/monitor/uploads/<?= htmlspecialchars($mat['titulo']) ?>" 
+           target="_blank" 
+           style="background:#28a745; color:#fff; padding:5px 10px; border-radius:3px;">
+           Ver Foto
+        </a>
+    <?php endif; ?>
+</td>
+
                 </tr>
             <?php endforeach; ?>
         <?php endif; ?>

@@ -51,51 +51,43 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['monitoria_id'], $_POS
     }
 }
 
-// Buscar matérias para filtro
+// Buscar matérias para filtro (do campo 'materia' na tabela materias_monitoria)
 $materias = [];
-$res = $conn->query("SELECT DISTINCT m.id, m.nome FROM materias m JOIN horarios_monitoria h ON h.id_materia = m.id");
+$res = $conn->query("SELECT DISTINCT materia FROM materias_monitoria WHERE ativo = 1 ORDER BY materia");
 while ($row = $res->fetch_assoc()) {
-    $materias[] = $row;
+    $materias[] = $row['materia'];
 }
 
 // Aplicar filtro
-$filtro_materia = $_GET['id_materia'] ?? '';
+$filtro_materia = $_GET['materia'] ?? '';
 
 $sql = "
-    SELECT h.id, m.nome AS materia, h.dia_semana, h.horario_inicio, h.horario_fim, m.local
-    FROM horarios_monitoria h
-    JOIN materias m ON h.id_materia = m.id
+    SELECT id, materia, dia AS dia_semana, data_monitoria, horario_inicio, horario_fim, local
+    FROM materias_monitoria
+    WHERE ativo = 1
 ";
 
-if ($filtro_materia) {
-    // Buscar o nome da matéria selecionada pelo ID
-    $stmtMat = $conn->prepare("SELECT nome FROM materias WHERE id = ?");
-    $stmtMat->bind_param("i", $filtro_materia);
-    $stmtMat->execute();
-    $resMat = $stmtMat->get_result();
-    $matSelecionada = $resMat->fetch_assoc();
-    $stmtMat->close();
+$params = [];
+$types = "";
 
-    if ($matSelecionada) {
-        $nomeMat = $matSelecionada['nome'];
-        // Alterar filtro para usar o nome da matéria, mostrando todas as com nome igual
-        $sql .= " WHERE m.nome = ?";
-        $stmtHorarios = $conn->prepare($sql . " ORDER BY h.dia_semana, h.horario_inicio");
-        $stmtHorarios->bind_param("s", $nomeMat);
-        $stmtHorarios->execute();
-        $resultHorarios = $stmtHorarios->get_result();
-        $horarios = $resultHorarios->fetch_all(MYSQLI_ASSOC);
-        $stmtHorarios->close();
-    } else {
-        // Se não encontrar a matéria, buscar todos
-        $sql .= " ORDER BY h.dia_semana, h.horario_inicio";
-        $horarios = $conn->query($sql)->fetch_all(MYSQLI_ASSOC);
-    }
-} else {
-    // Sem filtro, buscar todos
-    $sql .= " ORDER BY h.dia_semana, h.horario_inicio";
-    $horarios = $conn->query($sql)->fetch_all(MYSQLI_ASSOC);
+if ($filtro_materia) {
+    $sql .= " AND materia = ?";
+    $params[] = $filtro_materia;
+    $types .= "s";
 }
+
+$sql .= " ORDER BY data_monitoria, horario_inicio";
+
+$stmt = $conn->prepare($sql);
+
+if (!empty($params)) {
+    $stmt->bind_param($types, ...$params);
+}
+
+$stmt->execute();
+$result = $stmt->get_result();
+$horarios = $result->fetch_all(MYSQLI_ASSOC);
+$stmt->close();
 ?>
 <!DOCTYPE html>
 <html lang="pt-br">
@@ -149,12 +141,12 @@ if ($filtro_materia) {
     <div id="todas" class="aba">
         <div class="filtro">
             <form method="GET">
-                <label for="id_materia">Filtrar por Matéria:</label>
-                <select name="id_materia" id="id_materia" onchange="this.form.submit()">
+                <label for="materia">Filtrar por Matéria:</label>
+                <select name="materia" id="materia" onchange="this.form.submit()">
                     <option value="">Todas</option>
                     <?php foreach ($materias as $m): ?>
-                        <option value="<?= $m['id'] ?>" <?= ($filtro_materia == $m['id']) ? 'selected' : '' ?>>
-                            <?= htmlspecialchars($m['nome']) ?>
+                        <option value="<?= htmlspecialchars($m) ?>" <?= ($filtro_materia === $m) ? 'selected' : '' ?>>
+                            <?= htmlspecialchars($m) ?>
                         </option>
                     <?php endforeach; ?>
                 </select>
@@ -165,6 +157,7 @@ if ($filtro_materia) {
             <tr>
                 <th>Matéria</th>
                 <th>Dia</th>
+                <th>Data</th>
                 <th>Início</th>
                 <th>Fim</th>
                 <th>Local</th>
@@ -182,6 +175,7 @@ if ($filtro_materia) {
                 <tr>
                     <td><?= htmlspecialchars($h['materia']) ?></td>
                     <td><?= htmlspecialchars($h['dia_semana']) ?></td>
+                    <td><?= $h['data_monitoria'] ? date('d/m/Y', strtotime($h['data_monitoria'])) : '-' ?></td>
                     <td><?= substr($h['horario_inicio'], 0, 5) ?></td>
                     <td><?= substr($h['horario_fim'], 0, 5) ?></td>
                     <td><?= htmlspecialchars($h['local']) ?></td>
@@ -206,6 +200,7 @@ if ($filtro_materia) {
             <tr>
                 <th>Matéria</th>
                 <th>Dia</th>
+                <th>Data</th>
                 <th>Início</th>
                 <th>Fim</th>
                 <th>Local</th>
@@ -213,13 +208,13 @@ if ($filtro_materia) {
             </tr>
             <?php
             $sqlConfirmadas = "
-                SELECT h.id, m.nome AS materia, h.dia_semana, h.horario_inicio, h.horario_fim, m.local
+                SELECT m.id, m.materia, m.dia AS dia_semana, m.data_monitoria, m.horario_inicio, m.horario_fim, m.local
                 FROM confirmacoes c
-                JOIN horarios_monitoria h ON c.monitoria_id = h.id
-                JOIN materias m ON h.id_materia = m.id
+                JOIN materias_monitoria m ON c.monitoria_id = m.id
                 WHERE c.aluno_id = ?
-                ORDER BY h.dia_semana, h.horario_inicio
+                ORDER BY m.data_monitoria, m.horario_inicio
             ";
+
             $stmt = $conn->prepare($sqlConfirmadas);
             $stmt->bind_param("i", $aluno_id);
             $stmt->execute();
@@ -229,6 +224,7 @@ if ($filtro_materia) {
                 <tr>
                     <td><?= htmlspecialchars($c['materia']) ?></td>
                     <td><?= htmlspecialchars($c['dia_semana']) ?></td>
+                    <td><?= $c['data_monitoria'] ? date('d/m/Y', strtotime($c['data_monitoria'])) : '-' ?></td>
                     <td><?= substr($c['horario_inicio'], 0, 5) ?></td>
                     <td><?= substr($c['horario_fim'], 0, 5) ?></td>
                     <td><?= htmlspecialchars($c['local']) ?></td>

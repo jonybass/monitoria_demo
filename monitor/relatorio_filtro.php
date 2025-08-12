@@ -94,7 +94,7 @@ $stmt->close();
     </style>
 <h1>Gerar Relatório de Frequência</h1>
 
-<form action="relatorio.php" method="GET">
+<form action="../relatorio.php" method="GET">
     <label for="id_materia">Matéria:</label>
     <select name="id_materia" id="id_materia" required>
         <option value="">-- Selecione --</option>

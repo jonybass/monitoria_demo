@@ -91,7 +91,7 @@ foreach ($periodo as $date) {
 class PDF extends FPDF {
     function Header() {
         // Logo IFPE (coloque o caminho correto do seu logo, se quiser)
-        $this->Image('logo_ifpe.png',10,6,30);
+        $this->Image('img/logo_ifpe.png',10,6,30);
         $this->SetFont('Arial','B',12);
         $this->Cell(0,10,'INSTITUTO FEDERAL DE EDUCACAO, CIENCIA E TECNOLOGIA DE PERNAMBUCO',0,1,'C');
         $this->SetFont('Arial','',10);

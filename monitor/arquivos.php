@@ -39,19 +39,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $arquivo = $_FILES['arquivo'] ?? null;
 
     if ($id_materia && $arquivo && $arquivo['error'] == UPLOAD_ERR_OK) {
-        $fileName = basename($arquivo['name']);
+        $fileName = basename($arquivo['name']); // nome original do arquivo
         $ext = strtolower(pathinfo($fileName, PATHINFO_EXTENSION));
         $permitidos = ['pdf', 'docx', 'pptx', 'zip'];
 
         if (!in_array($ext, $permitidos)) {
             $mensagem = "❌ Tipo de arquivo não permitido.";
         } else {
-            $nomeUnico = uniqid('arquivo_') . '.' . $ext;
-            $destino = $uploadDir . $nomeUnico;
+            $destino = $uploadDir . $fileName;
+
+            // Verifica se já existe arquivo com esse nome para evitar sobrescrever
+            if (file_exists($destino)) {
+                // Se já existe, acrescenta um sufixo numérico
+                $nomeSemExt = pathinfo($fileName, PATHINFO_FILENAME);
+                $contador = 1;
+                do {
+                    $novoNome = $nomeSemExt . "_" . $contador . "." . $ext;
+                    $destino = $uploadDir . $novoNome;
+                    $contador++;
+                } while (file_exists($destino));
+                $fileName = $novoNome; // atualiza o nome para salvar no banco
+            }
 
             if (move_uploaded_file($arquivo['tmp_name'], $destino)) {
                 $stmt = $conn->prepare("INSERT INTO arquivos (id_materia, id_monitor, nome_arquivo, caminho_arquivo) VALUES (?, ?, ?, ?)");
-                $stmt->bind_param("iiss", $id_materia, $id_monitor, $fileName, $nomeUnico);
+                $stmt->bind_param("iiss", $id_materia, $id_monitor, $fileName, $fileName); // nome original ou com sufixo
                 if ($stmt->execute()) {
                     $mensagem = "✅ Arquivo enviado com sucesso!";
                 } else {
@@ -65,6 +77,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $mensagem = "❗ Preencha todos os campos e envie um arquivo válido.";
     }
 }
+
 
 // Listar arquivos enviados
 $stmt = $conn->prepare("

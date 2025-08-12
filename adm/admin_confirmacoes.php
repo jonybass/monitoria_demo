@@ -1,4 +1,7 @@
 <?php
+error_reporting(E_ALL);
+ini_set('display_errors', 1);
+
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
@@ -8,19 +11,31 @@ if (!isset($_SESSION['usuario']) || $_SESSION['tipo'] !== 'professor') {
     exit;
 }
 
-// Ajusta o caminho absoluto para o arquivo de conexão
 require_once __DIR__ . '/../conexao.php';
 
-// Filtros
-$filtro_materia = $_GET['filtro_materia'] ?? '';
-$filtro_aluno = $_GET['filtro_aluno'] ?? '';
+// Detecta se é requisição AJAX
+$isAjax = isset($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest';
 
-// Monta query base com joins para trazer as informações completas
-$sql = "SELECT c.id, a.usuario AS aluno_nome, m.materia, m.dia, m.horario_inicio, m.horario_fim, c.confirmado_em
+// Filtros
+$filtro_materia = $_REQUEST['filtro_materia'] ?? '';
+$filtro_aluno = $_REQUEST['filtro_aluno'] ?? '';
+
+// Monta query base
+$sql = "SELECT 
+            c.id, 
+            a.usuario AS aluno_nome, 
+            m.materia, 
+            m.dia AS dia_semana, 
+            m.horario_inicio, 
+            m.horario_fim, 
+            c.confirmado_em
         FROM confirmacoes c
-        INNER JOIN alunos a ON c.aluno_id = a.id
-        INNER JOIN materias_monitoria m ON c.monitoria_id = m.id
+        JOIN alunos a ON c.aluno_id = a.id
+        JOIN materias_monitoria m ON c.monitoria_id = m.id
         WHERE 1=1";
+
+
+
 
 $params = [];
 $types = "";
@@ -47,41 +62,111 @@ $stmt->execute();
 $result = $stmt->get_result();
 $confirmacoes = $result->fetch_all(MYSQLI_ASSOC);
 
+// Se for AJAX, retorna apenas as linhas da tabela
+if ($isAjax) {
+    if (count($confirmacoes) === 0) {
+        echo '<tr><td colspan="6">Nenhuma confirmação encontrada.</td></tr>';
+    } else {
+        foreach ($confirmacoes as $conf) {
+            echo "<tr>
+                    <td>{$conf['id']}</td>
+                    <td>" . htmlspecialchars($conf['aluno_nome'] ?? '') . "</td>
+                    <td>" . htmlspecialchars($conf['materia'] ?? '') . "</td>
+                    <td>" . htmlspecialchars($conf['dia_semana'] ?? '') . "</td>
+                    <td>" . htmlspecialchars($conf['horario_inicio'] ?? '') . " - " . htmlspecialchars($conf['horario_fim'] ?? '') . "</td>
+                    <td>" . htmlspecialchars($conf['confirmado_em'] ?? '') . "</td>
+                  </tr>";
+        }
+    }
+    exit;
+}
 ?>
 
-<h2>Confirmações de Presença</h2>
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<title>Confirmações de Presença</title>
+<style>
+    body { font-family: Arial; background: #eef2f3; margin: 0; padding: 0; }
+    header { background: #004080; color: white; padding: 15px; text-align: center; }
+    nav { background: #0066cc; padding: 10px; }
+    nav a {
+        color: white; margin: 0 15px; text-decoration: none; font-weight: bold;
+    }
+    nav a:hover { text-decoration: underline; }
+    main { padding: 20px; }
+    table { width: 100%; border-collapse: collapse; background: white; }
+    th, td { padding: 10px; border: 1px solid #ddd; text-align: left; }
+    th { background: #f0f0f0; }
+    .btn { padding: 5px 10px; color: white; border: none; cursor: pointer; border-radius: 3px; }
+    .btn-edit { background: #28a745; }
+    .btn-delete { background: #dc3545; }
+    .logout { position: absolute; top: 15px; right: 20px; color: white; text-decoration: underline; }
+</style>
+</head>
+<body>
 
-<form method="GET" action="">
-    <input type="text" name="filtro_materia" placeholder="Filtrar por matéria" value="<?= htmlspecialchars($filtro_materia) ?>">
-    <input type="text" name="filtro_aluno" placeholder="Filtrar por aluno" value="<?= htmlspecialchars($filtro_aluno) ?>">
-    <button type="submit">Filtrar</button>
-</form>
+<header>
+    <h1>Confirmações de Presença</h1>
+    <a href="../logout.php" class="logout">Sair</a>
+</header>
 
-<table border="1" cellpadding="8" cellspacing="0" style="margin-top:15px; width:100%; background:#fff;">
-    <thead>
-        <tr>
-            <th>ID</th>
-            <th>Aluno</th>
-            <th>Matéria</th>
-            <th>Dia</th>
-            <th>Horário</th>
-            <th>Confirmado em</th>
-        </tr>
-    </thead>
-    <tbody>
-        <?php if (count($confirmacoes) === 0): ?>
-            <tr><td colspan="6">Nenhuma confirmação encontrada.</td></tr>
-        <?php else: ?>
-            <?php foreach ($confirmacoes as $conf): ?>
-                <tr>
-                    <td><?= $conf['id'] ?></td>
-                    <td><?= htmlspecialchars($conf['aluno_nome']) ?></td>
-                    <td><?= htmlspecialchars($conf['materia']) ?></td>
-                    <td><?= htmlspecialchars($conf['dia']) ?></td>
-                    <td><?= htmlspecialchars($conf['horario_inicio']) ?> - <?= htmlspecialchars($conf['horario_fim']) ?></td>
-                    <td><?= htmlspecialchars($conf['confirmado_em']) ?></td>
-                </tr>
-            <?php endforeach; ?>
-        <?php endif; ?>
-    </tbody>
-</table>
+<main>
+    <form id="filtroForm">
+        <input type="text" name="filtro_materia" placeholder="Filtro por Matéria" value="<?= htmlspecialchars($filtro_materia) ?>">
+        <input type="text" name="filtro_aluno" placeholder="Filtro por aluno" value="<?= htmlspecialchars($filtro_aluno) ?>">
+        <button type="submit" class="btn btn-edit">Filtrar</button>
+    </form>
+
+    <table style="margin-top:15px;">
+        <thead class="btn-edit">
+            <tr class="btn-edit">
+                <th>ID</th>
+                <th>Aluno</th>
+                <th>Matéria</th>
+                <th>Dia</th>
+                <th>Horário</th>
+                <th>Confirmado em</th>
+            </tr>
+        </thead>
+        <tbody id="tabelaCorpo">
+            <?php if (count($confirmacoes) === 0): ?>
+                <tr><td colspan="6">Nenhuma confirmação encontrada.</td></tr>
+            <?php else: ?>
+                <?php foreach ($confirmacoes as $conf): ?>
+                    <tr>
+                        <td><?= $conf['id'] ?></td>
+                        <td><?= htmlspecialchars($conf['aluno_nome'] ?? '') ?></td>
+                        <td><?= htmlspecialchars($conf['materia'] ?? '') ?></td>
+                        <td><?= htmlspecialchars($conf['dia_semana'] ?? '') ?></td>
+                        <td><?= htmlspecialchars($conf['horario_inicio'] ?? '') ?> - <?= htmlspecialchars($conf['horario_fim'] ?? '') ?></td>
+                        <td><?= htmlspecialchars($conf['confirmado_em'] ?? '') ?></td>
+                    </tr>
+                <?php endforeach; ?>
+            <?php endif; ?>
+        </tbody>
+    </table>
+</main>
+
+<script>
+document.getElementById('filtroForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+
+    let formData = new FormData(this);
+
+    fetch('/monitoria-ifpe/adm/admin_confirmacoes.php', {
+        method: 'POST',
+        body: formData,
+        headers: { 'X-Requested-With': 'XMLHttpRequest' }
+    })
+    .then(response => response.text())
+    .then(html => {
+        document.getElementById('tabelaCorpo').innerHTML = html;
+    })
+    .catch(err => console.error('Erro:', err));
+});
+</script>
+
+</body>
+</html>
